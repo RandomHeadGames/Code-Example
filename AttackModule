@@ -1,0 +1,64 @@
+-- An attack module for my RPG game.
+local attackModule = {}
+
+local Debris = game:GetService("Debris")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local remotes = ReplicatedStorage:WaitForChild("Remotes")
+local hitEffect = remotes:WaitForChild("HitEffect")
+
+function attackModule:CreateHitbox(player : Player, usedTool : Tool, damage : number, hitboxScaleLength : number, hitboxScaleWidth : number, duration : number, distance : number)
+	local char = player.Character
+	if not char then return nil end
+	
+	local hrp = char:WaitForChild("HumanoidRootPart")
+	
+	local hitbox = Instance.new("Part")
+	hitbox.Parent = char
+	hitbox.Name = usedTool.Name .. "_Hitbox"
+	hitbox:PivotTo(hrp.CFrame * CFrame.new(0, 0, -distance))
+	hitbox.CanCollide = false
+	hitbox.Size = Vector3.new(1 + hitboxScaleWidth, 4, 1 + hitboxScaleLength)
+	hitbox.Transparency = 1
+	hitbox.Anchored = false
+	hitbox.Color = Color3.fromRGB(255, 0, 0)
+	hitbox.Massless = true
+	
+	local weld = Instance.new("WeldConstraint")
+	weld.Parent = hrp
+	weld.Name = usedTool.Name .. "_HitboxWeld"
+	weld.Part0 = hrp
+	weld.Part1 = hitbox
+	
+	local hitPlayers = {}
+	
+	hitbox.Touched:Connect(function(hit)
+		local enemyChar = hit.Parent
+		if enemyChar:FindFirstChildOfClass("Humanoid") and enemyChar ~= char then
+			if table.find(hitPlayers, enemyChar.Name) then return end
+			local hum = enemyChar:FindFirstChildOfClass("Humanoid")
+			if hum.Health <= 0 then return end
+			
+			table.insert(hitPlayers, enemyChar.Name)
+			
+			if usedTool:FindFirstChild("Sounds") and usedTool:FindFirstChild("Sounds"):FindFirstChild("Hit") then
+				usedTool:FindFirstChild("Sounds"):FindFirstChild("Hit"):Play()
+			end
+			
+			hum:TakeDamage(damage)
+			if enemyChar:GetAttribute("LastHitBy") then
+				enemyChar:SetAttribute("LastHitBy", player.Name)
+			end
+			
+			hitEffect:FireClient(player, enemyChar, 0.3)
+		end
+	end)
+	
+	task.spawn(function()
+		task.wait(duration)
+		hitPlayers = {}
+		hitbox:Destroy()
+	end)
+end
+
+return attackModule
